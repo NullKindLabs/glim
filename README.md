@@ -17,6 +17,7 @@ A native macOS Dock & menu-bar utility for real hardware DDC/CI control, cursor-
 
 <p>
   <a href="#install"><strong>Install DMG</strong></a> ·
+  <a href="#watch-glim-in-38-seconds"><strong>Video</strong></a> ·
   <a href="#features"><strong>Features</strong></a> ·
   <a href="#ask-glim"><strong>Ask Glim</strong></a> ·
   <a href="#hardware--discovery"><strong>Discover</strong></a> ·
@@ -31,6 +32,14 @@ A native macOS Dock & menu-bar utility for real hardware DDC/CI control, cursor-
 <div align="center">
   <img src="assets/github/showcase.svg" alt="Glim Live Dashboard, Ask Glim Auto-mode streaming, and Smart Keys floating HUD" width="100%">
 </div>
+
+<br>
+
+## Watch Glim in 38 Seconds
+
+https://github.com/NullKindLabs/glim/releases/download/v0.0.1/glim-launch-1080p.mp4
+
+<sub>1080p · 30 fps · H.264 + AAC · Hosted on the <a href="https://github.com/NullKindLabs/glim/releases/tag/v0.0.1">v0.0.1 release</a> (keeps this repo lightweight)</sub>
 
 <br>
 
