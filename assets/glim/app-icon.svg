@@ -1,0 +1,116 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" fill="none">
+  <defs>
+    <!-- Dark graphite anodized tile surface -->
+    <linearGradient id="tileBase" x1="512" y1="100" x2="512" y2="924" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#272A31"/>
+      <stop offset="28%" stop-color="#1E2026"/>
+      <stop offset="56%" stop-color="#14161B"/>
+      <stop offset="82%" stop-color="#0E1014"/>
+      <stop offset="100%" stop-color="#0A0B0E"/>
+    </linearGradient>
+
+    <!-- Smooth top ambient sheen spanning full tile (no cutoff seam) -->
+    <linearGradient id="topSheen" x1="512" y1="100" x2="512" y2="924" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.09"/>
+      <stop offset="18%" stop-color="#FFFFFF" stop-opacity="0.045"/>
+      <stop offset="38%" stop-color="#FFFFFF" stop-opacity="0.015"/>
+      <stop offset="60%" stop-color="#FFFFFF" stop-opacity="0"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
+    </linearGradient>
+
+    <!-- Ambient warm coral light behind mark -->
+    <radialGradient id="ambientCoral" cx="48%" cy="54%" r="50%" gradientUnits="objectBoundingBox">
+      <stop offset="0%" stop-color="#FF654F" stop-opacity="0.26"/>
+      <stop offset="30%" stop-color="#FF5A4D" stop-opacity="0.14"/>
+      <stop offset="60%" stop-color="#EB4058" stop-opacity="0.05"/>
+      <stop offset="100%" stop-color="#EB4058" stop-opacity="0"/>
+    </radialGradient>
+
+    <!-- Warm peach glow echoing the glint -->
+    <radialGradient id="ambientGlint" cx="71%" cy="32%" r="32%" gradientUnits="objectBoundingBox">
+      <stop offset="0%" stop-color="#FFD59F" stop-opacity="0.22"/>
+      <stop offset="38%" stop-color="#FFAB70" stop-opacity="0.09"/>
+      <stop offset="72%" stop-color="#FFAB70" stop-opacity="0.02"/>
+      <stop offset="100%" stop-color="#FFAB70" stop-opacity="0"/>
+    </radialGradient>
+
+    <!-- Subtle bottom vignette for grounded depth -->
+    <radialGradient id="tileVignette" cx="50%" cy="40%" r="68%" gradientUnits="objectBoundingBox">
+      <stop offset="48%" stop-color="#000000" stop-opacity="0"/>
+      <stop offset="78%" stop-color="#000000" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#000000" stop-opacity="0.42"/>
+    </radialGradient>
+
+    <!-- Fine anodized micro-grain to eliminate 8-bit gradient banding -->
+    <filter id="anodizedGrain" x="0%" y="0%" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.82" numOctaves="2" stitchTiles="stitch" seed="7"/>
+      <feColorMatrix type="saturate" values="0"/>
+    </filter>
+
+    <!-- Outer machined edge highlight -->
+    <linearGradient id="bevelOuter" x1="512" y1="100" x2="512" y2="924" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.24"/>
+      <stop offset="28%" stop-color="#FFFFFF" stop-opacity="0.09"/>
+      <stop offset="74%" stop-color="#FFFFFF" stop-opacity="0.035"/>
+      <stop offset="100%" stop-color="#000000" stop-opacity="0.58"/>
+    </linearGradient>
+
+    <!-- Delicate inner warm rim reflection -->
+    <linearGradient id="bevelInner" x1="512" y1="102" x2="512" y2="922" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFE6C8" stop-opacity="0.13"/>
+      <stop offset="26%" stop-color="#FFFFFF" stop-opacity="0.035"/>
+      <stop offset="100%" stop-color="#000000" stop-opacity="0.28"/>
+    </linearGradient>
+
+    <!-- Glim bar vertical gradient (shared userSpaceOnUse) -->
+    <linearGradient id="iconBarGrad" gradientUnits="userSpaceOnUse" x1="0" y1="10" x2="0" y2="90">
+      <stop offset="0%" stop-color="#FFAB70"/>
+      <stop offset="50%" stop-color="#FF654F"/>
+      <stop offset="100%" stop-color="#EB4058"/>
+    </linearGradient>
+
+    <!-- Crisp subtle optical halo under the floating symbol -->
+    <filter id="symbolShadow" x="-25%" y="-25%" width="150%" height="150%">
+      <feDropShadow dx="0" dy="2.0" stdDeviation="2.8" flood-color="#FF4C3A" flood-opacity="0.22"/>
+      <feDropShadow dx="0" dy="1.3" stdDeviation="1.4" flood-color="#000000" flood-opacity="0.42"/>
+    </filter>
+
+    <!-- Contained macOS dock drop shadow (stays safely inside 100px transparent margins) -->
+    <filter id="tileShadow" x="-12%" y="-10%" width="124%" height="126%">
+      <feDropShadow dx="0" dy="14" stdDeviation="18" flood-color="#000000" flood-opacity="0.40"/>
+      <feDropShadow dx="0" dy="3" stdDeviation="6" flood-color="#000000" flood-opacity="0.26"/>
+    </filter>
+
+    <clipPath id="tileClip">
+      <path d="M383.41 100 H640.59 C722.19 100 763 100 799.79 113.89 C854.88 131.34 892.66 169.12 910.11 224.21 C924 261 924 301.81 924 383.41 V640.59 C924 722.19 924 763 910.11 799.79 C892.66 854.88 854.88 892.66 799.79 910.11 C763 924 722.19 924 640.59 924 H383.41 C301.81 924 261 924 224.21 910.11 C169.12 892.66 131.34 854.88 113.89 799.79 C100 763 100 722.19 100 640.59 V383.41 C100 301.81 100 261 113.89 224.21 C131.34 169.12 169.12 131.34 224.21 113.89 C261 100 301.81 100 383.41 100 Z"/>
+    </clipPath>
+  </defs>
+
+  <!-- Tile body with grounded shadow -->
+  <g filter="url(#tileShadow)">
+    <path d="M383.41 100 H640.59 C722.19 100 763 100 799.79 113.89 C854.88 131.34 892.66 169.12 910.11 224.21 C924 261 924 301.81 924 383.41 V640.59 C924 722.19 924 763 910.11 799.79 C892.66 854.88 854.88 892.66 799.79 910.11 C763 924 722.19 924 640.59 924 H383.41 C301.81 924 261 924 224.21 910.11 C169.12 892.66 131.34 854.88 113.89 799.79 C100 763 100 722.19 100 640.59 V383.41 C100 301.81 100 261 113.89 224.21 C131.34 169.12 169.12 131.34 224.21 113.89 C261 100 301.81 100 383.41 100 Z" fill="url(#tileBase)"/>
+  </g>
+
+  <!-- Interior lighting layers clipped to continuous squircle -->
+  <g clip-path="url(#tileClip)">
+    <rect x="100" y="100" width="824" height="824" fill="url(#ambientCoral)"/>
+    <rect x="100" y="100" width="824" height="824" fill="url(#ambientGlint)"/>
+    <rect x="100" y="100" width="824" height="824" fill="url(#topSheen)"/>
+    <rect x="100" y="100" width="824" height="824" fill="url(#tileVignette)"/>
+    <rect x="100" y="100" width="824" height="824" filter="url(#anodizedGrain)" opacity="0.028"/>
+  </g>
+
+  <!-- Crisp Glim symbol -->
+  <g transform="translate(189.6 211.3) scale(6.2)" filter="url(#symbolShadow)">
+    <g transform="translate(50 50) skewX(-16) translate(-50 -50)" fill="url(#iconBarGrad)">
+      <rect x="16" y="31" width="16" height="46" rx="8"/>
+      <rect x="42" y="10" width="16" height="80" rx="8"/>
+      <rect x="68" y="45" width="16" height="32" rx="8"/>
+    </g>
+    <path d="M83 6 C85 18 88 21 99 23 C88 25 85 28 83 40 C81 28 78 25 67 23 C78 21 81 18 83 6 Z" fill="#FFD59F"/>
+  </g>
+
+  <!-- Subtle precision bevel edges -->
+  <path d="M384.04 102 H639.96 C721.17 102 761.78 102 798.4 115.82 C853.21 133.19 890.81 170.79 908.18 225.6 C922 262.22 922 302.83 922 384.04 V639.96 C922 721.17 922 761.78 908.18 798.4 C890.81 853.21 853.21 890.81 798.4 908.18 C761.78 922 721.17 922 639.96 922 H384.04 C302.83 922 262.22 922 225.6 908.18 C170.79 890.81 133.19 853.21 115.82 798.4 C102 761.78 102 721.17 102 639.96 V384.04 C102 302.83 102 262.22 115.82 225.6 C133.19 170.79 170.79 133.19 225.6 115.82 C262.22 102 302.83 102 384.04 102 Z" stroke="url(#bevelInner)" stroke-width="1.5" fill="none"/>
+  <path d="M383.41 100 H640.59 C722.19 100 763 100 799.79 113.89 C854.88 131.34 892.66 169.12 910.11 224.21 C924 261 924 301.81 924 383.41 V640.59 C924 722.19 924 763 910.11 799.79 C892.66 854.88 854.88 892.66 799.79 910.11 C763 924 722.19 924 640.59 924 H383.41 C301.81 924 261 924 224.21 910.11 C169.12 892.66 131.34 854.88 113.89 799.79 C100 763 100 722.19 100 640.59 V383.41 C100 301.81 100 261 113.89 224.21 C131.34 169.12 169.12 131.34 224.21 113.89 C261 100 301.81 100 383.41 100 Z" stroke="url(#bevelOuter)" stroke-width="2" fill="none"/>
+</svg>

@@ -1,0 +1,41 @@
+--- .build/m1ddc/sources/m1ddc.m	2026-12-21 17:29:54
++++ .build/glim-ddc.m	2026-12-21 18:06:32
+@@ -362,7 +362,27 @@
+     }
+ 
+     DDCValue displayAttr = {-1, -1};
++    if (STR_EQ(argv[0],"get") && !strcmp(argv[1],"caps")) {
++        for(int pos=0;pos<2048;) {
++            UInt8 q[]={0x83,0xf3,pos>>8,pos,0},r[38]={};
++            q[4]=0x6e^0x51^q[0]^q[1]^q[2]^q[3];
++            if(IOAVServiceWriteI2C(transport.service,transport.chipAddress,0x51,q,5)) return 1;
++            usleep(80000);
++            if(IOAVServiceReadI2C(transport.service,transport.chipAddress,0x51,r,38)) return 1;
++            int n=(r[1]&127)-3;
++            if(r[2]!=0xe3 || n<0 || n>32 || r[3]*256+r[4]!=pos) return 1;
++            UInt8 checksum = 0x50;
++            for (int i = 0; i < n+6; i++) checksum ^= r[i];
++            if (checksum || r[0]!=0x6e) return 1;
++            if (!n) return 0;
++            fwrite(r+5,1,n,stdout); pos+=n;
++        }
++        puts(""); return 0;
++    }
+     UInt8 attrCode = attrCodeFromCommand(argv[1]);
++    if (strlen(argv[1]) == 4 && !strncmp(argv[1], "0x", 2) &&
++        strspn(argv[1]+2, "0123456789abcdefABCDEF") == 2)
++        attrCode = strtol(argv[1]+2, NULL, 16);
+     DDCPacket packet = createDDCPacket(attrCode);
+ 
+     // Checking that packet.data[2] is not 0 (invalid command)
+@@ -379,6 +399,10 @@
+         }
+     }
+ 
++    if (STR_EQ(argv[0], "pair")) {
++        printf("%d %d\n", displayAttr.curValue, displayAttr.maxValue);
++        return 0;
++    }
+     if (STR_EQ(argv[0], "get")) {
+         writeToStdOut([NSString stringWithFormat:@"%i\n", displayAttr.curValue]);
+         return EXIT_SUCCESS;

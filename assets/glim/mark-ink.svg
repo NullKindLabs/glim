@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" fill="none">
+  <g transform="translate(50 50) skewX(-16) translate(-50 -50)" fill="#08090B">
+    <rect x="16" y="31" width="16" height="46" rx="8"/>
+    <rect x="42" y="10" width="16" height="80" rx="8"/>
+    <rect x="68" y="45" width="16" height="32" rx="8"/>
+  </g>
+  <path d="M83 6 C85 18 88 21 99 23 C88 25 85 28 83 40 C81 28 78 25 67 23 C78 21 81 18 83 6 Z" fill="#08090B"/>
+</svg>
