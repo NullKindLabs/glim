@@ -37,9 +37,9 @@ A native macOS Dock & menu-bar utility for real hardware DDC/CI control, cursor-
 
 ## Watch Glim in 38 Seconds
 
-https://github.com/NullKindLabs/glim/releases/download/v0.0.1/glim-launch-1080p.mp4
+https://github.com/user-attachments/assets/530071fb-6a30-4fa4-873f-d02d007eae92
 
-<sub>1080p · 30 fps · H.264 + AAC · Hosted on the <a href="https://github.com/NullKindLabs/glim/releases/tag/v0.0.1">v0.0.1 release</a> (keeps this repo lightweight)</sub>
+<sub>1080p · 30 fps · H.264 + AAC · Full-bitrate download on the <a href="https://github.com/NullKindLabs/glim/releases/tag/v0.0.1">v0.0.1 release</a></sub>
 
 <br>
 
