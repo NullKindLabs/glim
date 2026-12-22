@@ -1189,121 +1189,65 @@ struct SmartSettingsView: View {
         }
     }
 
-    private var volumeDiagnosticsSummary: SmartVolumeSupport.Summary {
-        let inputs = store.screens.map { monitor in
-            SmartVolumeSupport.DisplayInput(
-                id: monitor.id,
-                name: monitor.name,
-                cache: store.cachedDisplayCache(for: monitor.id),
-                mappings: store.cachedMappings(for: monitor.id)
-            )
-        }
-        return SmartVolumeSupport.evaluate(
-            displays: inputs,
-            selectedID: store.id,
-            cursorEnabled: smart.cursorEnabled
-        )
-    }
-
+    @ViewBuilder
     private var volumeDiagnosticsPanel: some View {
-        let summary = volumeDiagnosticsSummary
-        let headlineColor = color(for: summary.tone)
-        let selected = summary.displays.first { $0.isSelected }
-        let canScanSelected = summary.needsScanAction && !store.id.isEmpty
-        let scanLabel = store.busy
-            ? "Scanning…"
-            : (selected?.state == .notScanned ? "Scan" : "Re-scan")
+        if let monitor = store.screens.first(where: { $0.id == store.id }) {
+            let cache = store.cache
+            let volume = SmartTargetResolver.continuousReading(code: 0x62, cache: cache) != nil
+            let mute = SmartTargetResolver.muteCapability(cache: cache, mapping: store.mappings[0x8D]) != nil
+            let needsScan = !volume || !mute || !cache.missed.isDisjoint(with: [0x62, 0x8D])
 
-        return VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .top, spacing: 8) {
-                Image(systemName: volumeIcon(for: summary.tone))
-                    .font(.system(size: 11.5, weight: .semibold))
-                    .foregroundStyle(headlineColor)
-                    .padding(.top, 1)
-                    .accessibilityHidden(true)
-
-                Text(summary.headline)
-                    .font(.caption)
-                    .foregroundStyle(GlimTheme.ink.opacity(0.9))
-                    .fixedSize(horizontal: false, vertical: true)
-
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("Selected display · \(monitor.name)")
+                        .font(.caption.weight(.medium))
+                    Text(volumeDiagnostic(volume: volume, mute: mute, cache: cache))
+                        .font(.caption)
+                        .foregroundStyle(GlimTheme.muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
                 Spacer(minLength: 6)
-
-                if canScanSelected {
-                    Button(scanLabel) {
+                if needsScan {
+                    Button(cache.lastScan == nil ? "Scan" : "Rescan") {
                         store.scan()
                     }
                     .buttonStyle(GlimButtonStyle(.secondary))
                     .controlSize(.small)
-                    .fixedSize()
                     .disabled(store.occupied)
-                    .help("Scan \(selected?.name ?? "active display") for DDC/CI controls including 0x62 and 0x8D")
-                    .accessibilityLabel("Scan \(selected?.name ?? "active display") for volume and mute support")
+                    .help("Scan \(monitor.name) for hardware controls, including volume and mute")
                 }
             }
-
-            if !summary.displays.isEmpty {
-                VStack(spacing: 0) {
-                    ForEach(Array(summary.displays.enumerated()), id: \.element.id) { index, display in
-                        let rowColor = color(for: display.tone)
-                        HStack(alignment: .top, spacing: 8) {
-                            Image(systemName: "display")
-                                .font(.system(size: 11, weight: .medium))
-                                .foregroundStyle(rowColor)
-                                .padding(.top, 2)
-                                .frame(width: 16)
-                                .accessibilityHidden(true)
-
-                            VStack(alignment: .leading, spacing: 2) {
-                                HStack(spacing: 6) {
-                                    Text(display.name)
-                                        .font(.system(size: 12, weight: .medium))
-                                        .foregroundStyle(GlimTheme.ink)
-                                        .lineLimit(1)
-                                    if display.isSelected {
-                                        statusPill(title: "Active", color: mint)
-                                    }
-                                    if hasDuplicateScreenNames {
-                                        Text("ID \(display.id.prefix(8))")
-                                            .font(.caption2.monospaced())
-                                            .foregroundStyle(GlimTheme.muted)
-                                    }
-                                }
-                                Text(display.summary)
-                                    .font(.caption2)
-                                    .foregroundStyle(GlimTheme.muted)
-                                    .fixedSize(horizontal: false, vertical: true)
-                            }
-
-                            Spacer(minLength: 6)
-
-                            statusPill(title: display.badge, color: rowColor)
-                        }
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 6)
-
-                        if index < summary.displays.count - 1 {
-                            Divider().background(GlimTheme.divider).padding(.leading, 32)
-                        }
-                    }
-                }
-                .background(Color.white.opacity(0.025), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(GlimTheme.divider, lineWidth: 1))
-            }
+            .padding(10)
+            .background(Color.white.opacity(0.035), in: RoundedRectangle(cornerRadius: 8))
+        } else {
+            Text("Select an external display to check volume and mute support.")
+                .font(.caption)
+                .foregroundStyle(GlimTheme.muted)
         }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 8)
-        .background(Color.white.opacity(0.035), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(GlimTheme.stroke, lineWidth: 1))
     }
 
-    private func volumeIcon(for tone: SmartKeyStatusPresentation.Tone) -> String {
-        switch tone {
-        case .ready: return "checkmark.circle.fill"
-        case .warning: return "exclamationmark.triangle.fill"
-        case .error: return "xmark.circle.fill"
-        case .neutral: return "info.circle.fill"
+    private func volumeDiagnostic(volume: Bool, mute: Bool, cache: DisplayCache) -> String {
+        var message: String
+        switch (volume, mute) {
+        case (true, true):
+            message = "Glim detected volume and mute controls."
+        case (true, false):
+            message = "Glim controls volume. macOS handles mute."
+        case (false, true):
+            message = "Glim controls mute. Volume keys adjust the macOS audio output."
+        case (false, false):
+            message = cache.lastScan == nil
+                ? "Scan to check for volume and mute controls."
+                : "Glim didn’t detect usable volume or mute controls."
+            message += " macOS handles these keys for its current audio output."
         }
+        if !mute, case .binary(mutedValue: nil)? = cache.muteEncoding {
+            message += " Confirm which value mutes this display in Hardware Settings."
+        }
+        if !cache.missed.isDisjoint(with: [0x62, 0x8D]) {
+            message += " The last scan missed an audio control. Rescan to refresh saved values."
+        }
+        return message
     }
 
     private func incrementTile(
