@@ -2,8 +2,8 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 rev=13d3c78010cf0d6e04cbfd5875cf55c2eaa2d5c7
-version="${GLIM_VERSION:-0.0.1}"
-build_number="${GLIM_BUILD_NUMBER:-1}"
+version="${GLIM_VERSION:-0.0.2}"
+build_number="${GLIM_BUILD_NUMBER:-2}"
 if [[ ! -d .build/m1ddc ]]; then
   git clone https://github.com/waydabber/m1ddc.git .build/m1ddc
   git -C .build/m1ddc checkout --detach "$rev"

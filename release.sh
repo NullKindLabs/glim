@@ -2,8 +2,8 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 
-version="${1:-0.0.1}"
-build_number="${2:-1}"
+version="${1:-0.0.2}"
+build_number="${2:-2}"
 out_dir=".build/release-dist"
 stage="$(mktemp -d "${TMPDIR:-/tmp}/glim-dmg.XXXXXX")"
 trap 'rm -rf "$stage"' EXIT

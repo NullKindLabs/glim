@@ -6,7 +6,7 @@
 
 <br>
 
-[![Version](https://img.shields.io/badge/version-v0.0.1-FF654F?style=flat-square&labelColor=1A1B1F)](https://github.com/NullKindLabs/glim/releases/tag/v0.0.1)
+[![Version](https://img.shields.io/badge/version-v0.0.2-FF654F?style=flat-square&labelColor=1A1B1F)](https://github.com/NullKindLabs/glim/releases/tag/v0.0.2)
 [![Platform](https://img.shields.io/badge/macOS-14%2B%20Apple%20Silicon-F7F7F5?style=flat-square&labelColor=1A1B1F)](#install)
 [![Protocol](https://img.shields.io/badge/DDC%2FCI-Brand--Agnostic-55D6A0?style=flat-square&labelColor=1A1B1F)](#features)
 [![License](https://img.shields.io/badge/license-MIT-FFD59F?style=flat-square&labelColor=1A1B1F)](LICENSE)
@@ -61,7 +61,7 @@ https://github.com/user-attachments/assets/530071fb-6a30-4fa4-873f-d02d007eae92
 
 ### Smart Keys & Floating HUD
 - Native **`F1`/`F2`** brightness, **`⇧F1`/`⇧F2`** fine step, **`⌥F1`/`⌥F2`** linked displays
-- Optional **`F10`–`F12`** mute & volume control (built-in displays pass straight through to macOS)
+- Optional **`F10`–`F12`** mute & volume control on supported external displays. In Settings, enable **Smart volume keys** to see which controls the selected display supports and rescan if needed. macOS handles keys for unavailable controls.
 - **Follows cursor** across multi-monitor setups (including negative coordinates)
 - Per-display **non-activating HUD** with configurable position, duration, and scale
 - **Up to 9 favourite snapshots** per monitor (`⌃⌥1`–`⌃⌥9`)
@@ -97,13 +97,13 @@ https://github.com/user-attachments/assets/530071fb-6a30-4fa4-873f-d02d007eae92
 ## Install
 
 > **Requirements:** Apple silicon Mac (M1/M2/M3/M4), **macOS 14 Sonoma or later**, and a DDC/CI-capable external display connection.  
-> **Note:** `v0.0.1` is **macOS Apple Silicon only**. Windows and Linux are planned on the roadmap.
+> **Note:** `v0.0.2` is **macOS Apple Silicon only**. Windows and Linux are planned on the roadmap.
 
 ### Download DMG (GitHub Releases)
 
-1. Download **`Glim-0.0.1-arm64.dmg`** (and optionally `SHA256SUMS.txt`) from [Releases](https://github.com/NullKindLabs/glim/releases/latest).
+1. Download **`Glim-0.0.2-arm64.dmg`** (and optionally `SHA256SUMS.txt`) from [Releases](https://github.com/NullKindLabs/glim/releases/latest).
 2. Open the DMG and drag **Glim** into **Applications**.
-3. Because `v0.0.1` is **ad-hoc signed** (no paid Apple Developer notarization yet), macOS Gatekeeper quarantines the download on first launch. You **do not** need to re-sign it yourself — pick either option:
+3. Because `v0.0.2` is **ad-hoc signed** (no paid Apple Developer notarization yet), macOS Gatekeeper quarantines the download on first launch. You **do not** need to re-sign it yourself — pick either option:
 
    - **Option A — No Terminal:** Open **Glim**, dismiss the warning dialog, then go to **System Settings → Privacy & Security → Open Anyway**.  
      *(On macOS Sequoia+, right-click → Open no longer bypasses Gatekeeper.)*
@@ -207,8 +207,8 @@ open .build/Glim.app
 To build a public **ad-hoc signed DMG** and SHA-256 checksum:
 
 ```sh
-./release.sh 0.0.1
-# Outputs: .build/release-dist/Glim-0.0.1-arm64.dmg and SHA256SUMS.txt
+./release.sh 0.0.2
+# Outputs: .build/release-dist/Glim-0.0.2-arm64.dmg and SHA256SUMS.txt
 ```
 
 `build.sh` fetches a pinned revision of [waydabber/m1ddc](https://github.com/waydabber/m1ddc), applies `m1ddc.patch` for capability and raw VCP queries, bundles its MIT license, and builds the `.app` bundle. Local builds default to the `"Glim Local Signing"` certificate if present (keeping Accessibility grants across updates) and fall back to ad-hoc signing (`GLIM_SIGN_IDENTITY=-`).
@@ -239,7 +239,7 @@ From [DESIGN.md](DESIGN.md) — derived from Glim's vector identity and Raycast-
 - **Unconfirmed binary mute refused:** Non-standard `0/1` Mute (`0x8D`) encodings are refused by smart mute until confirmed (`mutedValue` set).
 - **Built-in & Apple displays:** Built-in displays always pass keys straight through to macOS. Apple-vendor (`0x0610`) external displays use `DisplayServices` only when supported.
 - **Event tap & serialization:** Smart keys require Accessibility permission. Rapid holds coalesce and serialize behind active dashboard/assistant writes.
-- **Unsigned distribution:** `v0.0.1` is ad-hoc signed; Accessibility must be re-granted after updating an ad-hoc build.
+- **Unsigned distribution:** `v0.0.2` is ad-hoc signed; Accessibility must be re-granted after updating an ad-hoc build.
 - **Offline test scope:** `./test.sh` and `./Tests/SmartControls/run.sh` test pure parsing, validation, routing, queue, and policy logic without touching hardware or paid AI APIs.
 
 ### Manual QA Matrix
