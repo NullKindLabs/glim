@@ -887,6 +887,179 @@ private func testSmartKeyStatusPresentation() {
     expectEqual(savedError.tone, .error)
 }
 
+private func testSmartVolumeSupportDiagnosticsAndPassthrough() {
+    // No external displays connected.
+    let empty = SmartVolumeSupport.evaluate(displays: [], selectedID: "", cursorEnabled: true)
+    expectEqual(empty.tone, .neutral)
+    expectEqual(empty.displays, [])
+    expect(!empty.needsScanAction)
+    expect(empty.headline.contains("pass through"))
+
+    // Unscanned display requests scan and stays pass-through.
+    let unscannedInput = SmartVolumeSupport.DisplayInput(
+        id: "ext-unscanned",
+        name: "New Monitor",
+        cache: DisplayCache(),
+        mappings: [:]
+    )
+    let unscanned = SmartVolumeSupport.evaluate(displays: [unscannedInput], selectedID: "ext-unscanned", cursorEnabled: false)
+    expectEqual(unscanned.tone, .warning)
+    expect(unscanned.needsScanAction)
+    expectEqual(unscanned.displays.first?.state, .notScanned)
+    expectEqual(unscanned.displays.first?.badge, "Not scanned")
+
+    // Selected display has brightness only (no 0x62/0x8D readings or caps); other display has both.
+    var brightnessOnlyCache = DisplayCache()
+    brightnessOnlyCache.lastScan = Date(timeIntervalSince1970: 1_000)
+    brightnessOnlyCache.capabilities = [0x10: []]
+    brightnessOnlyCache.readings = [0x10: Reading(value: 60, max: 100)]
+
+    // Confirm unsupported monitor passes all F10/F11/F12 checks through.
+    expectNil(SmartTargetResolver.continuousReading(code: 0x62, cache: brightnessOnlyCache))
+    expectNil(SmartTargetResolver.muteCapability(cache: brightnessOnlyCache, mapping: nil))
+
+    var fullAudioCache = DisplayCache()
+    fullAudioCache.lastScan = Date(timeIntervalSince1970: 1_000)
+    fullAudioCache.capabilities = [0x10: [], 0x62: [], 0x8D: [1, 2]]
+    fullAudioCache.readings = [
+        0x10: Reading(value: 50, max: 100),
+        0x62: Reading(value: 40, max: 100),
+        0x8D: Reading(value: 2, max: 2)
+    ]
+    fullAudioCache.muteEncoding = .mccs
+
+    let dellInput = SmartVolumeSupport.DisplayInput(
+        id: "dell-u2717d",
+        name: "Dell U2717D",
+        cache: brightnessOnlyCache,
+        mappings: [:]
+    )
+    let audioInput = SmartVolumeSupport.DisplayInput(
+        id: "audio-display",
+        name: "External Audio",
+        cache: fullAudioCache,
+        mappings: [:]
+    )
+
+    let selectedUnsupported = SmartVolumeSupport.evaluate(
+        displays: [dellInput, audioInput],
+        selectedID: "dell-u2717d",
+        cursorEnabled: false
+    )
+    expectEqual(selectedUnsupported.tone, .warning)
+    expect(selectedUnsupported.needsScanAction)
+    expect(selectedUnsupported.headline.contains("Dell U2717D"))
+    expect(selectedUnsupported.headline.contains("Follow cursor display"))
+    expectEqual(selectedUnsupported.displays[0].state, .unsupported)
+    expectEqual(selectedUnsupported.displays[0].badge, "Pass-through")
+    expectEqual(selectedUnsupported.displays[0].tone, .neutral)
+    expect(selectedUnsupported.displays[0].summary.contains("line-out"))
+    expectEqual(selectedUnsupported.displays[1].state, .supported)
+    expectEqual(selectedUnsupported.displays[1].badge, "Ready")
+    expectEqual(selectedUnsupported.displays[1].tone, .ready)
+
+    let cursorMixed = SmartVolumeSupport.evaluate(
+        displays: [dellInput, audioInput],
+        selectedID: "dell-u2717d",
+        cursorEnabled: true
+    )
+    expectEqual(cursorMixed.tone, .warning)
+    expect(cursorMixed.needsScanAction)
+    expect(cursorMixed.headline.contains("Dell U2717D"))
+    expect(cursorMixed.headline.contains("Move the pointer"))
+
+    // Sole unsupported display stays calm neutral (expected native passthrough).
+    let soleUnsupported = SmartVolumeSupport.evaluate(
+        displays: [dellInput],
+        selectedID: "dell-u2717d",
+        cursorEnabled: false
+    )
+    expectEqual(soleUnsupported.tone, .neutral)
+    expect(soleUnsupported.headline.contains("pass through"))
+    expect(soleUnsupported.needsScanAction)
+
+    // Volume only and mute only report partial states.
+    var volOnlyCache = DisplayCache()
+    volOnlyCache.lastScan = Date(timeIntervalSince1970: 1_000)
+    volOnlyCache.readings = [0x62: Reading(value: 30, max: 100)]
+    let volOnly = SmartVolumeSupport.diagnose(
+        .init(id: "v", name: "VolOnly", cache: volOnlyCache, mappings: [:]),
+        isSelected: true
+    )
+    expectEqual(volOnly.state, .partial)
+    expectEqual(volOnly.badge, "Volume only")
+    expectEqual(volOnly.volumeState, .available)
+    expectEqual(volOnly.muteState, .unsupported)
+
+    var muteOnlyCache = DisplayCache()
+    muteOnlyCache.lastScan = Date(timeIntervalSince1970: 1_000)
+    muteOnlyCache.readings = [0x8D: Reading(value: 2, max: 2)]
+    muteOnlyCache.muteEncoding = .mccs
+    let muteOnly = SmartVolumeSupport.diagnose(
+        .init(id: "m", name: "MuteOnly", cache: muteOnlyCache, mappings: [:]),
+        isSelected: true
+    )
+    expectEqual(muteOnly.state, .partial)
+    expectEqual(muteOnly.badge, "Mute only")
+    expectEqual(muteOnly.volumeState, .unsupported)
+    expectEqual(muteOnly.muteState, .available)
+
+    // Unconfirmed binary 0/1 mute surfaces actionable confirmation hint; confirmed becomes Ready.
+    var unconfirmedMuteCache = DisplayCache()
+    unconfirmedMuteCache.lastScan = Date(timeIntervalSince1970: 1_000)
+    unconfirmedMuteCache.capabilities = [0x8D: [0, 1]]
+    unconfirmedMuteCache.readings = [
+        0x62: Reading(value: 50, max: 100),
+        0x8D: Reading(value: 0, max: 1)
+    ]
+    let unconfirmedDiag = SmartVolumeSupport.diagnose(
+        .init(id: "b", name: "Binary", cache: unconfirmedMuteCache, mappings: [:]),
+        isSelected: true
+    )
+    expectEqual(unconfirmedDiag.state, .partial)
+    expectEqual(unconfirmedDiag.muteState, .unconfirmedBinary)
+    expect(unconfirmedDiag.summary.contains("Hardware settings"))
+
+    unconfirmedMuteCache.muteEncoding = .binary(mutedValue: 0)
+    let confirmedDiag = SmartVolumeSupport.diagnose(
+        .init(id: "b", name: "Binary", cache: unconfirmedMuteCache, mappings: [:]),
+        isSelected: true
+    )
+    expectEqual(confirmedDiag.state, .supported)
+    expectEqual(confirmedDiag.muteState, .available)
+
+    // Advertised with no reply is distinguished from plain unsupported.
+    var silentCache = DisplayCache()
+    silentCache.lastScan = Date(timeIntervalSince1970: 1_000)
+    silentCache.capabilities = [0x62: [], 0x8D: [1, 2]]
+    silentCache.silent = [0x62, 0x8D]
+    let silentDiag = SmartVolumeSupport.diagnose(
+        .init(id: "s", name: "Silent", cache: silentCache, mappings: [:]),
+        isSelected: true
+    )
+    expectEqual(silentDiag.state, .unsupported)
+    expectEqual(silentDiag.volumeState, .advertisedNoReply)
+    expectEqual(silentDiag.muteState, .advertisedNoReply)
+    expectEqual(silentDiag.tone, .warning)
+    expect(silentDiag.summary.contains("no reply"))
+
+    // Invalid continuous reading (max == 0) does not misreport as no reply.
+    var invalidVolCache = DisplayCache()
+    invalidVolCache.lastScan = Date(timeIntervalSince1970: 1_000)
+    invalidVolCache.capabilities = [0x62: []]
+    invalidVolCache.readings = [0x62: Reading(value: 0, max: 0)]
+    expectEqual(SmartVolumeSupport.volumeState(cache: invalidVolCache), .unsupported)
+
+    // All connected displays ready under cursor mode.
+    let allReady = SmartVolumeSupport.evaluate(
+        displays: [audioInput],
+        selectedID: "audio-display",
+        cursorEnabled: true
+    )
+    expectEqual(allReady.tone, .ready)
+    expect(!allReady.needsScanAction)
+}
+
 @main
 struct SmartControlsTests {
     static func main() {
@@ -901,11 +1074,12 @@ struct SmartControlsTests {
         run("SmartKeyCatalog defaults and conflicts", testSmartKeyCatalogDefaultsAndConflicts)
         run("SmartAccessibilityWatchPolicy transitions and bounds", testSmartAccessibilityWatchPolicy)
         run("SmartKeyStatusPresentation ready gating", testSmartKeyStatusPresentation)
+        run("SmartVolumeSupport diagnostics and passthrough", testSmartVolumeSupportDiagnosticsAndPassthrough)
 
         if checksFailed > 0 {
             fputs("FAILED: \(checksFailed) failure(s) across \(checksRun) checks\n", stderr)
             exit(1)
         }
-        print("OK: \(checksRun) checks passed across 11 suites")
+        print("OK: \(checksRun) checks passed across 12 suites")
     }
 }

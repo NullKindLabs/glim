@@ -1138,6 +1138,10 @@ struct SmartSettingsView: View {
                     isOn: $smart.volumeEnabled
                 )
 
+                if smart.volumeEnabled {
+                    volumeDiagnosticsPanel
+                }
+
                 Divider().background(GlimTheme.divider)
 
                 settingToggleRow(
@@ -1182,6 +1186,123 @@ struct SmartSettingsView: View {
                     }
                 }
             }
+        }
+    }
+
+    private var volumeDiagnosticsSummary: SmartVolumeSupport.Summary {
+        let inputs = store.screens.map { monitor in
+            SmartVolumeSupport.DisplayInput(
+                id: monitor.id,
+                name: monitor.name,
+                cache: store.cachedDisplayCache(for: monitor.id),
+                mappings: store.cachedMappings(for: monitor.id)
+            )
+        }
+        return SmartVolumeSupport.evaluate(
+            displays: inputs,
+            selectedID: store.id,
+            cursorEnabled: smart.cursorEnabled
+        )
+    }
+
+    private var volumeDiagnosticsPanel: some View {
+        let summary = volumeDiagnosticsSummary
+        let headlineColor = color(for: summary.tone)
+        let selected = summary.displays.first { $0.isSelected }
+        let canScanSelected = summary.needsScanAction && !store.id.isEmpty
+        let scanLabel = store.busy
+            ? "Scanning…"
+            : (selected?.state == .notScanned ? "Scan" : "Re-scan")
+
+        return VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .top, spacing: 8) {
+                Image(systemName: volumeIcon(for: summary.tone))
+                    .font(.system(size: 11.5, weight: .semibold))
+                    .foregroundStyle(headlineColor)
+                    .padding(.top, 1)
+                    .accessibilityHidden(true)
+
+                Text(summary.headline)
+                    .font(.caption)
+                    .foregroundStyle(GlimTheme.ink.opacity(0.9))
+                    .fixedSize(horizontal: false, vertical: true)
+
+                Spacer(minLength: 6)
+
+                if canScanSelected {
+                    Button(scanLabel) {
+                        store.scan()
+                    }
+                    .buttonStyle(GlimButtonStyle(.secondary))
+                    .controlSize(.small)
+                    .fixedSize()
+                    .disabled(store.occupied)
+                    .help("Scan \(selected?.name ?? "active display") for DDC/CI controls including 0x62 and 0x8D")
+                    .accessibilityLabel("Scan \(selected?.name ?? "active display") for volume and mute support")
+                }
+            }
+
+            if !summary.displays.isEmpty {
+                VStack(spacing: 0) {
+                    ForEach(Array(summary.displays.enumerated()), id: \.element.id) { index, display in
+                        let rowColor = color(for: display.tone)
+                        HStack(alignment: .top, spacing: 8) {
+                            Image(systemName: "display")
+                                .font(.system(size: 11, weight: .medium))
+                                .foregroundStyle(rowColor)
+                                .padding(.top, 2)
+                                .frame(width: 16)
+                                .accessibilityHidden(true)
+
+                            VStack(alignment: .leading, spacing: 2) {
+                                HStack(spacing: 6) {
+                                    Text(display.name)
+                                        .font(.system(size: 12, weight: .medium))
+                                        .foregroundStyle(GlimTheme.ink)
+                                        .lineLimit(1)
+                                    if display.isSelected {
+                                        statusPill(title: "Active", color: mint)
+                                    }
+                                    if hasDuplicateScreenNames {
+                                        Text("ID \(display.id.prefix(8))")
+                                            .font(.caption2.monospaced())
+                                            .foregroundStyle(GlimTheme.muted)
+                                    }
+                                }
+                                Text(display.summary)
+                                    .font(.caption2)
+                                    .foregroundStyle(GlimTheme.muted)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+
+                            Spacer(minLength: 6)
+
+                            statusPill(title: display.badge, color: rowColor)
+                        }
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 6)
+
+                        if index < summary.displays.count - 1 {
+                            Divider().background(GlimTheme.divider).padding(.leading, 32)
+                        }
+                    }
+                }
+                .background(Color.white.opacity(0.025), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(GlimTheme.divider, lineWidth: 1))
+            }
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 8)
+        .background(Color.white.opacity(0.035), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(GlimTheme.stroke, lineWidth: 1))
+    }
+
+    private func volumeIcon(for tone: SmartKeyStatusPresentation.Tone) -> String {
+        switch tone {
+        case .ready: return "checkmark.circle.fill"
+        case .warning: return "exclamationmark.triangle.fill"
+        case .error: return "xmark.circle.fill"
+        case .neutral: return "info.circle.fill"
         }
     }
 

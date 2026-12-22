@@ -104,6 +104,307 @@ enum SmartKeyStatusPresentation {
     }
 }
 
+enum SmartVolumeSupport {
+    enum ControlState: Equatable {
+        case available
+        case unconfirmedBinary
+        case advertisedNoReply
+        case unsupported
+    }
+
+    enum DisplayState: Equatable {
+        case notScanned
+        case supported
+        case partial
+        case unsupported
+    }
+
+    struct DisplayInput {
+        let id: String
+        let name: String
+        let cache: DisplayCache
+        let mappings: [Int: Mapping]
+    }
+
+    struct DisplayDiagnostic: Equatable, Identifiable {
+        let id: String
+        let name: String
+        let isSelected: Bool
+        let state: DisplayState
+        let volumeState: ControlState
+        let muteState: ControlState
+        let badge: String
+        let summary: String
+        let tone: SmartKeyStatusPresentation.Tone
+    }
+
+    struct Summary: Equatable {
+        let headline: String
+        let tone: SmartKeyStatusPresentation.Tone
+        let displays: [DisplayDiagnostic]
+        let needsScanAction: Bool
+    }
+
+    static func hasScan(cache: DisplayCache) -> Bool {
+        cache.lastScan != nil || !cache.readings.isEmpty || !cache.capabilities.isEmpty
+    }
+
+    static func volumeState(cache: DisplayCache) -> ControlState {
+        if SmartTargetResolver.continuousReading(code: 0x62, cache: cache) != nil {
+            return .available
+        }
+        if cache.readings[0x62] == nil && (cache.silent.contains(0x62) || cache.capabilities[0x62] != nil) {
+            return .advertisedNoReply
+        }
+        return .unsupported
+    }
+
+    static func muteState(cache: DisplayCache, mapping: Mapping?) -> ControlState {
+        if SmartTargetResolver.muteCapability(cache: cache, mapping: mapping) != nil {
+            return .available
+        }
+        if let reading = cache.readings[0x8D] {
+            let encoding = cache.muteEncoding ?? Hardware.muteEncoding(
+                for: reading,
+                advertised: cache.capabilities[0x8D],
+                stored: nil
+            )
+            if case .binary(mutedValue: nil) = encoding, (0...1).contains(reading.value) {
+                return .unconfirmedBinary
+            }
+            return .unsupported
+        }
+        if cache.silent.contains(0x8D) || cache.capabilities[0x8D] != nil {
+            return .advertisedNoReply
+        }
+        return .unsupported
+    }
+
+    static func diagnose(_ input: DisplayInput, isSelected: Bool) -> DisplayDiagnostic {
+        guard hasScan(cache: input.cache) else {
+            return DisplayDiagnostic(
+                id: input.id,
+                name: input.name,
+                isSelected: isSelected,
+                state: .notScanned,
+                volumeState: .unsupported,
+                muteState: .unsupported,
+                badge: "Not scanned",
+                summary: "Run Scan to check DDC/CI volume (0x62) and mute (0x8D). Keys pass through until scanned.",
+                tone: .warning
+            )
+        }
+
+        let volume = volumeState(cache: input.cache)
+        let mute = muteState(cache: input.cache, mapping: input.mappings[0x8D])
+
+        if volume == .available && mute == .available {
+            return DisplayDiagnostic(
+                id: input.id,
+                name: input.name,
+                isSelected: isSelected,
+                state: .supported,
+                volumeState: volume,
+                muteState: mute,
+                badge: "Ready",
+                summary: "Volume (0x62) and mute (0x8D) available.",
+                tone: .ready
+            )
+        }
+
+        if volume == .available {
+            let detail: String
+            switch mute {
+            case .unconfirmedBinary:
+                detail = "Volume (0x62) ready · Mute (0x8D) uses 0/1; confirm in Hardware settings or it passes through."
+            case .advertisedNoReply:
+                detail = "Volume (0x62) ready · Mute (0x8D) advertised with no reply; mute passes through."
+            case .unsupported, .available:
+                detail = "Volume (0x62) ready · No mute (0x8D); mute passes through."
+            }
+            return DisplayDiagnostic(
+                id: input.id,
+                name: input.name,
+                isSelected: isSelected,
+                state: .partial,
+                volumeState: volume,
+                muteState: mute,
+                badge: "Volume only",
+                summary: detail,
+                tone: .warning
+            )
+        }
+
+        if mute == .available {
+            let detail: String
+            switch volume {
+            case .advertisedNoReply:
+                detail = "Mute (0x8D) ready · Volume (0x62) advertised with no reply; volume passes through."
+            case .unsupported, .unconfirmedBinary, .available:
+                detail = "Mute (0x8D) ready · No volume (0x62); volume passes through."
+            }
+            return DisplayDiagnostic(
+                id: input.id,
+                name: input.name,
+                isSelected: isSelected,
+                state: .partial,
+                volumeState: volume,
+                muteState: mute,
+                badge: "Mute only",
+                summary: detail,
+                tone: .warning
+            )
+        }
+
+        let detail: String
+        switch (volume, mute) {
+        case (.advertisedNoReply, .unconfirmedBinary):
+            detail = "Volume (0x62) had no reply · Mute (0x8D) uses 0/1; confirm in Hardware settings. Keys pass through."
+        case (_, .unconfirmedBinary):
+            detail = "No volume (0x62) · Mute (0x8D) uses 0/1; confirm in Hardware settings. Keys pass through."
+        case (.advertisedNoReply, .advertisedNoReply):
+            detail = "Volume (0x62) and mute (0x8D) advertised with no reply; keys pass through to macOS."
+        case (.advertisedNoReply, _):
+            detail = "Volume (0x62) had no reply and no mute (0x8D); keys pass through to macOS."
+        case (_, .advertisedNoReply):
+            detail = "No volume (0x62) and mute (0x8D) had no reply; keys pass through to macOS."
+        default:
+            detail = "No DDC/CI volume (0x62) or mute (0x8D) reported (some monitors are line-out only). Keys pass through to macOS."
+        }
+        let needsAttention = volume == .advertisedNoReply
+            || mute == .advertisedNoReply
+            || mute == .unconfirmedBinary
+        return DisplayDiagnostic(
+            id: input.id,
+            name: input.name,
+            isSelected: isSelected,
+            state: .unsupported,
+            volumeState: volume,
+            muteState: mute,
+            badge: "Pass-through",
+            summary: detail,
+            tone: needsAttention ? .warning : .neutral
+        )
+    }
+
+    static func evaluate(
+        displays: [DisplayInput],
+        selectedID: String,
+        cursorEnabled: Bool
+    ) -> Summary {
+        let diagnostics = displays.map { diagnose($0, isSelected: $0.id == selectedID && !selectedID.isEmpty) }
+        guard !diagnostics.isEmpty else {
+            return Summary(
+                headline: "No external displays connected. Volume keys pass through to macOS.",
+                tone: .neutral,
+                displays: [],
+                needsScanAction: false
+            )
+        }
+
+        let selected = diagnostics.first { $0.isSelected }
+        let hasReadyOther = diagnostics.contains { !$0.isSelected && ($0.state == .supported || $0.state == .partial) }
+        let hasAnySupported = diagnostics.contains { $0.state == .supported || $0.state == .partial }
+        let hasUnscanned = diagnostics.contains { $0.state == .notScanned }
+        let allSupported = diagnostics.allSatisfy { $0.state == .supported }
+        let anyWarning = diagnostics.contains { $0.tone == .warning }
+
+        let selectedNeedsScan: Bool = {
+            guard let selected else { return false }
+            return selected.state == .notScanned
+                || selected.state == .unsupported
+                || selected.volumeState == .advertisedNoReply
+                || selected.muteState == .advertisedNoReply
+        }()
+
+        if cursorEnabled {
+            if allSupported {
+                return Summary(
+                    headline: "All connected external displays support DDC/CI volume and mute.",
+                    tone: .ready,
+                    displays: diagnostics,
+                    needsScanAction: false
+                )
+            }
+            if hasAnySupported {
+                let targetNote: String
+                if let selected, selected.state == .unsupported {
+                    targetNote = " \(selected.name) currently passes volume keys through to macOS."
+                } else if let selected, selected.state == .notScanned {
+                    targetNote = " \(selected.name) has not been scanned yet and passes keys through until scanned."
+                } else if let selected, selected.state == .partial {
+                    targetNote = " \(selected.name) has partial DDC/CI audio support."
+                } else {
+                    targetNote = " Unsupported displays pass keys through to macOS."
+                }
+                return Summary(
+                    headline: "Following pointer:\(targetNote) Move the pointer to a ready display to adjust monitor audio.",
+                    tone: .warning,
+                    displays: diagnostics,
+                    needsScanAction: selectedNeedsScan
+                )
+            }
+            if hasUnscanned {
+                return Summary(
+                    headline: "Run Scan to check DDC/CI volume (0x62) and mute (0x8D) on connected displays.",
+                    tone: .warning,
+                    displays: diagnostics,
+                    needsScanAction: selectedNeedsScan
+                )
+            }
+            return Summary(
+                headline: "No connected external display exposes DDC/CI volume or mute; keys pass through to macOS.",
+                tone: anyWarning ? .warning : .neutral,
+                displays: diagnostics,
+                needsScanAction: selectedNeedsScan
+            )
+        }
+
+        guard let selected else {
+            return Summary(
+                headline: "Select an external display to route smart volume keys, or keys pass through to macOS.",
+                tone: .warning,
+                displays: diagnostics,
+                needsScanAction: false
+            )
+        }
+
+        switch selected.state {
+        case .supported:
+            return Summary(
+                headline: "Selected display \(selected.name) is ready for smart volume and mute keys.",
+                tone: .ready,
+                displays: diagnostics,
+                needsScanAction: false
+            )
+        case .partial:
+            return Summary(
+                headline: "Selected display \(selected.name) has partial DDC/CI audio support.",
+                tone: .warning,
+                displays: diagnostics,
+                needsScanAction: selectedNeedsScan
+            )
+        case .notScanned:
+            return Summary(
+                headline: "Selected display \(selected.name) has not been scanned yet. Scan to check 0x62/0x8D.",
+                tone: .warning,
+                displays: diagnostics,
+                needsScanAction: true
+            )
+        case .unsupported:
+            let suffix = hasReadyOther
+                ? " Select a ready display or enable Follow cursor display."
+                : " Keys pass through to macOS."
+            return Summary(
+                headline: "Selected display \(selected.name) has no DDC/CI volume or mute." + suffix,
+                tone: (hasReadyOther || selected.tone == .warning) ? .warning : .neutral,
+                displays: diagnostics,
+                needsScanAction: selectedNeedsScan
+            )
+        }
+    }
+}
+
 struct SmartAccessibilityWatchPolicy: Equatable {
     static let defaultPollInterval: TimeInterval = 1.0
     static let defaultPostGrantDuration: TimeInterval = 60.0
