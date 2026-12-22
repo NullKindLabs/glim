@@ -1138,6 +1138,10 @@ struct SmartSettingsView: View {
                     isOn: $smart.volumeEnabled
                 )
 
+                if smart.volumeEnabled {
+                    volumeDiagnosticsPanel
+                }
+
                 Divider().background(GlimTheme.divider)
 
                 settingToggleRow(
@@ -1183,6 +1187,67 @@ struct SmartSettingsView: View {
                 }
             }
         }
+    }
+
+    @ViewBuilder
+    private var volumeDiagnosticsPanel: some View {
+        if let monitor = store.screens.first(where: { $0.id == store.id }) {
+            let cache = store.cache
+            let volume = SmartTargetResolver.continuousReading(code: 0x62, cache: cache) != nil
+            let mute = SmartTargetResolver.muteCapability(cache: cache, mapping: store.mappings[0x8D]) != nil
+            let needsScan = !volume || !mute || !cache.missed.isDisjoint(with: [0x62, 0x8D])
+
+            HStack(alignment: .top, spacing: 8) {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("Selected display · \(monitor.name)")
+                        .font(.caption.weight(.medium))
+                    Text(volumeDiagnostic(volume: volume, mute: mute, cache: cache))
+                        .font(.caption)
+                        .foregroundStyle(GlimTheme.muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 6)
+                if needsScan {
+                    Button(cache.lastScan == nil ? "Scan" : "Rescan") {
+                        store.scan()
+                    }
+                    .buttonStyle(GlimButtonStyle(.secondary))
+                    .controlSize(.small)
+                    .disabled(store.occupied)
+                    .help("Scan \(monitor.name) for hardware controls, including volume and mute")
+                }
+            }
+            .padding(10)
+            .background(Color.white.opacity(0.035), in: RoundedRectangle(cornerRadius: 8))
+        } else {
+            Text("Select an external display to check volume and mute support.")
+                .font(.caption)
+                .foregroundStyle(GlimTheme.muted)
+        }
+    }
+
+    private func volumeDiagnostic(volume: Bool, mute: Bool, cache: DisplayCache) -> String {
+        var message: String
+        switch (volume, mute) {
+        case (true, true):
+            message = "Glim detected volume and mute controls."
+        case (true, false):
+            message = "Glim controls volume. macOS handles mute."
+        case (false, true):
+            message = "Glim controls mute. Volume keys adjust the macOS audio output."
+        case (false, false):
+            message = cache.lastScan == nil
+                ? "Scan to check for volume and mute controls."
+                : "Glim didn’t detect usable volume or mute controls."
+            message += " macOS handles these keys for its current audio output."
+        }
+        if !mute, case .binary(mutedValue: nil)? = cache.muteEncoding {
+            message += " Confirm which value mutes this display in Hardware Settings."
+        }
+        if !cache.missed.isDisjoint(with: [0x62, 0x8D]) {
+            message += " The last scan missed an audio control. Rescan to refresh saved values."
+        }
+        return message
     }
 
     private func incrementTile(
